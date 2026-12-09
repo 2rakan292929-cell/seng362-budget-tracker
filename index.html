@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>متتبع الميزانية الشخصية</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --income: #22c55e;
+      --expense: #ef4444;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 20px; font-size: 1.6rem; text-align: center; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .box span { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .box strong { font-size: 1.25rem; }
+    .income-val { color: var(--income); }
+    .expense-val { color: var(--expense); }
+    .balance-val { color: var(--accent); }
+    form {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button.add-btn {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button.add-btn:hover { opacity: 0.9; }
+    ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+    li {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .item-meta { display: flex; align-items: center; gap: 12px; }
+    .plus { color: var(--income); font-weight: 700; }
+    .minus { color: var(--expense); font-weight: 700; }
+    .del-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .del-btn:hover { color: var(--expense); border-color: var(--expense); }
+    @media (max-width: 640px) {
+      .summary { grid-template-columns: 1fr; }
+      form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>متتبع الميزانية الشخصية</h1>
+
+    <section class="summary">
+      <div class="box">
+        <span>إجمالي الدخل</span>
+        <strong id="total-income" class="income-val">0.00</strong>
+      </div>
+      <div class="box">
+        <span>إجمالي المصروفات</span>
+        <strong id="total-expense" class="expense-val">0.00</strong>
+      </div>
+      <div class="box">
+        <span>الرصيد المتبقي</span>
+        <strong id="balance" class="balance-val">0.00</strong>
+      </div>
+    </section>
+
+    <form id="tx-form">
+      <input id="title" type="text" placeholder="وصف العملية (مثال: راتب، طعام)" required />
+      <input id="amount" type="number" step="0.01" min="0.01" placeholder="المبلغ" required />
+      <select id="type">
+        <option value="income">دخل</option>
+        <option value="expense">مصروف</option>
+      </select>
+      <button class="add-btn" type="submit">إضافة</button>
+    </form>
+
+    <ul id="tx-list"></ul>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "seng362_budget_items_v1";
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    const form = document.getElementById("tx-form");
+    const titleInput = document.getElementById("title");
+    const amountInput = document.getElementById("amount");
+    const typeInput = document.getElementById("type");
+    const listEl = document.getElementById("tx-list");
+    const incomeEl = document.getElementById("total-income");
+    const expenseEl = document.getElementById("total-expense");
+    const balanceEl = document.getElementById("balance");
+
+    function saveAndRender() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      render();
+    }
+
+    function render() {
+      let income = 0;
+      let expense = 0;
+      listEl.innerHTML = "";
+
+      items.forEach((item) => {
+        if (item.type === "income") income += item.amount;
+        else expense += item.amount;
+
+        const li = document.createElement("li");
+        const sign = item.type === "income" ? "+" : "-";
+        const cls = item.type === "income" ? "plus" : "minus";
+
+        li.innerHTML = `
+          <span>${escapeHtml(item.title)}</span>
+          <div class="item-meta">
+            <span class="${cls}">${sign}${item.amount.toFixed(2)}</span>
+            <button class="del-btn" type="button" onclick="deleteItem('${item.id}')">حذف</button>
+          </div>
+        `;
+        listEl.appendChild(li);
+      });
+
+      incomeEl.textContent = income.toFixed(2);
+      expenseEl.textContent = expense.toFixed(2);
+      balanceEl.textContent = (income - expense).toFixed(2);
+    }
+
+    function deleteItem(id) {
+      items = items.filter((item) => item.id !== id);
+      saveAndRender();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      const amount = parseFloat(amountInput.value);
+      const type = typeInput.value;
+      if (!title || isNaN(amount) || amount <= 0) return;
+
+      items.unshift({
+        id: String(Date.now()),
+        title,
+        amount,
+        type
+      });
+
+      titleInput.value = "";
+      amountInput.value = "";
+      saveAndRender();
+    });
+
+    render();
+  </script>
+</body>
+</html>
